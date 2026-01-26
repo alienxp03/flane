@@ -54,9 +54,12 @@ module Tasks
         error_message: (status.success? ? nil : stderr.presence || "Task command failed.")
       )
       apply_response_effects(config.agent_provider.to_s, response_events, usage)
+      broadcast_completion(run)
       run
     rescue StandardError => e
-      create_run(result: "failure", error_message: e.message)
+      run = create_run(result: "failure", error_message: e.message)
+      broadcast_completion(run)
+      run
     end
 
     private
@@ -83,6 +86,21 @@ module Tasks
         result: result,
         error_message: error_message
       )
+    end
+
+    def broadcast_completion(run)
+      return if run.result == "skipped"
+
+      payload = {
+        task_run_id: run.id,
+        ticket_id: @ticket.id,
+        ticket_title: @ticket.title,
+        result: run.result,
+        status: run.status
+      }
+
+      ActionCable.server.broadcast("task_notifications_ticket_#{@ticket.id}", payload)
+      ActionCable.server.broadcast("task_notifications", payload)
     end
 
     def command_for(config)
