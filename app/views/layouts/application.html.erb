@@ -17,13 +17,45 @@
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <%# Includes all stylesheet files in app/assets/stylesheets %>
-    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
   </head>
 
-  <body>
-    <%= yield %>
+  <body class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-950 to-slate-900 text-slate-100 antialiased">
+    <div class="min-h-screen flex flex-col">
+      <nav class="border-b border-slate-800/70 bg-slate-950/80 backdrop-blur">
+        <div class="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
+          <span class="text-xs uppercase tracking-[0.35em] text-slate-500">Flane</span>
+          <span class="text-xs text-slate-500">Kanban Control Room</span>
+        </div>
+        <div class="border-t border-slate-800/70">
+          <div class="mx-auto flex max-w-7xl items-center gap-3 px-6 py-3 text-sm text-slate-200">
+            <%= link_to "Projects", projects_path, class: "hover:text-white" %>
+            <span class="text-slate-700">|</span>
+            <%= link_to "Global Hooks", hook_configs_path, class: "hover:text-white" %>
+            <span class="text-slate-700">|</span>
+            <%= link_to "Agent Providers", agent_providers_path, class: "hover:text-white" %>
+          </div>
+        </div>
+      </nav>
+
+      <% if flash.any? %>
+        <div class="mx-auto w-full max-w-7xl px-6 pt-6">
+          <% flash.each do |type, message| %>
+            <div class="mb-3 rounded-md border border-slate-800 bg-slate-900/70 px-4 py-3 text-sm text-slate-100">
+              <%= message %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+
+      <main class="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
+        <%= yield %>
+      </main>
+    </div>
   </body>
 </html>

@@ -1,0 +1,32 @@
+<nav class="mb-6 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+  <%= link_to "Projects", projects_path, class: "hover:text-slate-200" %>
+  <span class="text-slate-700">/</span>
+  <%= link_to project.name, project_path(project), class: "hover:text-slate-200" %>
+
+  <% if current == :board %>
+    <span class="text-slate-700">/</span>
+    <span class="text-slate-200">Board</span>
+  <% elsif current == :hook_configs %>
+    <span class="text-slate-700">/</span>
+    <span class="text-slate-200">Hook Config</span>
+  <% elsif current == :ticket_new %>
+    <span class="text-slate-700">/</span>
+    <%= link_to "Board", board_project_path(project), class: "hover:text-slate-200" %>
+    <span class="text-slate-700">/</span>
+    <span class="text-slate-200">New Ticket</span>
+  <% elsif current == :ticket_edit %>
+    <span class="text-slate-700">/</span>
+    <%= link_to "Board", board_project_path(project), class: "hover:text-slate-200" %>
+    <span class="text-slate-700">/</span>
+    <%= link_to truncate(ticket.title, length: 28), project_ticket_path(project, ticket), class: "hover:text-slate-200" %>
+    <span class="text-slate-700">/</span>
+    <span class="text-slate-200">Edit</span>
+  <% elsif current == :ticket_show %>
+    <span class="text-slate-700">/</span>
+    <%= link_to "Board", board_project_path(project), class: "hover:text-slate-200" %>
+    <span class="text-slate-700">/</span>
+    <span class="text-slate-200"><%= truncate(ticket.title, length: 28) %></span>
+  <% elsif current == :project %>
+    <%# no extra crumbs %>
+  <% end %>
+</nav>

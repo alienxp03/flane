@@ -1,0 +1,51 @@
+<div class="max-w-2xl">
+  <h1 class="text-2xl font-semibold text-slate-100">New Project</h1>
+  <p class="mt-2 text-sm text-slate-400">Point to a local directory. Projects cannot be deleted.</p>
+
+  <%= form_with model: @project, class: "mt-6 space-y-5", data: { controller: "directory-picker agent-model", agent_model_map_value: @agent_models_map.to_json, directory_picker_pick_path_value: pick_path_projects_path } do |form| %>
+    <div>
+      <%= form.label :name, class: "text-sm text-slate-300" %>
+      <%= form.text_field :name, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
+      <% if @project.errors[:name].any? %>
+        <p class="mt-1 text-xs text-rose-400"><%= @project.errors[:name].join(", ") %></p>
+      <% end %>
+    </div>
+
+    <div>
+      <%= form.label :path, "Directory Path", class: "text-sm text-slate-300" %>
+      <div class="mt-2 flex flex-col gap-3">
+        <%= form.text_field :path, class: "w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", readonly: true, data: { directory_picker_target: "path" } %>
+        <button type="button" class="inline-flex items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20" data-action="click->directory-picker#pick">
+          Browse folders
+        </button>
+      </div>
+      <p class="mt-2 text-xs text-slate-500">Choose a folder to auto-fill the path.</p>
+      <p class="mt-1 text-xs text-amber-300" data-directory-picker-target="notice"></p>
+      <% if @project.errors[:path].any? %>
+        <p class="mt-1 text-xs text-rose-400"><%= @project.errors[:path].join(", ") %></p>
+      <% end %>
+    </div>
+
+    <div>
+      <%= form.label :description, class: "text-sm text-slate-300" %>
+      <%= form.text_area :description, rows: 3, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <% models = @agent_models_map[@project.default_agent_provider] || [] %>
+      <div>
+        <%= form.label :default_agent_provider, "Default Agent", class: "text-sm text-slate-300" %>
+        <%= form.select :default_agent_provider, [["Select agent", ""]] + @agent_provider_options.map { |value| [value, value] }, {}, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", data: { agent_model_target: "agent", action: "change->agent-model#refreshModels" } %>
+      </div>
+      <div>
+        <%= form.label :default_agent_model, "Default Model", class: "text-sm text-slate-300" %>
+        <%= form.select :default_agent_model, models.map { |value| [value, value] }, {}, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", data: { agent_model_target: "model" } %>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <%= form.submit "Create Project", class: "rounded-full bg-emerald-500/20 px-4 py-2 text-sm font-medium text-emerald-200 hover:bg-emerald-500/30" %>
+      <%= link_to "Cancel", projects_path, class: "text-sm text-slate-400 hover:text-slate-200" %>
+    </div>
+  <% end %>
+</div>

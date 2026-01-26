@@ -9,6 +9,33 @@ Rails.application.routes.draw do
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
 
-  # Defines the root path route ("/")
-  # root "posts#index"
+  root "projects#index"
+
+  resources :projects, only: [ :index, :new, :create, :show ] do
+    collection do
+      post :pick_path
+    end
+    member do
+      get :board
+    end
+
+    resources :tickets, except: [ :index, :destroy ] do
+      member do
+        patch :move
+      end
+      collection do
+        post :preview
+      end
+    end
+
+    resources :hook_configs, only: [ :index ] do
+      patch :upsert, on: :collection
+    end
+    resources :hook_runs, only: [ :create ]
+  end
+
+  resources :hook_configs, only: [ :index ] do
+    patch :upsert, on: :collection
+  end
+  resources :agent_providers, only: [ :index, :create ]
 end

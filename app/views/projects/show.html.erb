@@ -1,0 +1,24 @@
+<div class="flex flex-col gap-6">
+  <%= render "projects/breadcrumbs", project: @project, current: :project %>
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-slate-100"><%= @project.name %></h1>
+      <p class="mt-1 text-xs text-slate-500"><%= @project.path %></p>
+    </div>
+    <%= link_to "Open Board", board_project_path(@project), class: "rounded-full bg-emerald-500/20 px-4 py-2 text-sm font-medium text-emerald-200 hover:bg-emerald-500/30" %>
+  </div>
+
+  <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
+    <h2 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Defaults</h2>
+    <div class="mt-4 grid gap-4 md:grid-cols-2">
+      <div>
+        <p class="text-xs text-slate-400">Agent</p>
+        <p class="text-sm text-slate-100"><%= @project.default_agent_provider.presence || "Global" %></p>
+      </div>
+      <div>
+        <p class="text-xs text-slate-400">Model</p>
+        <p class="text-sm text-slate-100"><%= @project.default_agent_model.presence || "Global" %></p>
+      </div>
+    </div>
+  </div>
+</div>
