@@ -1,4 +1,4 @@
-class HookRun < ApplicationRecord
+class TaskRun < ApplicationRecord
   RESULTS = %w[success failure skipped].freeze
   TRIGGERS = %w[auto manual].freeze
 

@@ -1,4 +1,4 @@
-class HookRunsController < ApplicationController
+class TaskRunsController < ApplicationController
   before_action :set_project
   before_action :set_ticket
 
@@ -9,12 +9,12 @@ class HookRunsController < ApplicationController
       return
     end
 
-    service = Hooks::TriggerService.new(status_entry)
+    service = Tasks::TriggerService.new(status_entry)
     ok, message = service.enqueue_manual
     if ok
-      redirect_to project_ticket_path(@project, @ticket), notice: "Hook rerun queued."
+      redirect_to project_ticket_path(@project, @ticket), notice: "Task rerun queued."
     else
-      redirect_to project_ticket_path(@project, @ticket), alert: message || "Hook could not be queued."
+      redirect_to project_ticket_path(@project, @ticket), alert: message || "Task could not be queued."
     end
   end
 

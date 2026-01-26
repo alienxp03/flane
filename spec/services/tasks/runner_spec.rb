@@ -1,12 +1,12 @@
 require "rails_helper"
 
-RSpec.describe Hooks::Runner, type: :service do
+RSpec.describe Tasks::Runner, type: :service do
   let(:project) { Project.create!(name: "Demo", path: "/tmp/demo") }
   let(:ticket) { project.tickets.create!(title: "Task", priority: "p2", status: "backlog") }
   let(:status_entry) { ticket.ticket_status_entries.order(:sequence).last }
 
   it "persists audit trail records" do
-    HookConfig.create!(status: "backlog", enabled: true, instruction: "Run it", agent_provider: "codex", agent_model: "gpt-5.2")
+    TaskConfig.create!(status: "backlog", enabled: true, instruction: "Run it", agent_provider: "codex", agent_model: "gpt-5.2")
 
     runner = described_class.new(status_entry, trigger: "manual")
     allow(runner).to receive(:resolve_working_dir).and_return({ path: "/tmp/demo" })
@@ -33,8 +33,8 @@ RSpec.describe Hooks::Runner, type: :service do
 
     ticket.reload
     expect(ticket.description).to eq("First response\n\nSecond response")
-    expect(ticket.hook_usage_totals["backlog"]["input_tokens"]).to eq(10)
-    expect(ticket.hook_usage_totals["backlog"]["cached_input_tokens"]).to eq(2)
-    expect(ticket.hook_usage_totals["backlog"]["output_tokens"]).to eq(5)
+    expect(ticket.task_usage_totals["backlog"]["input_tokens"]).to eq(10)
+    expect(ticket.task_usage_totals["backlog"]["cached_input_tokens"]).to eq(2)
+    expect(ticket.task_usage_totals["backlog"]["output_tokens"]).to eq(5)
   end
 end

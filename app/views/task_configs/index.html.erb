@@ -1,13 +1,13 @@
 <div class="flex flex-col gap-6">
   <% if @project %>
-    <%= render "projects/breadcrumbs", project: @project, current: :hook_configs %>
+    <%= render "projects/breadcrumbs", project: @project, current: :task_configs %>
   <% end %>
   <div class="flex flex-wrap items-center justify-between gap-4">
     <div>
       <h1 class="text-2xl font-semibold text-slate-100">
-        <%= @project ? "Hook Config · #{@project.name}" : "Global Hook Config" %>
+        <%= @project ? "Task Config · #{@project.name}" : "Global Task Config" %>
       </h1>
-      <p class="text-sm text-slate-400">Configure per-status automation hooks.</p>
+      <p class="text-sm text-slate-400">Configure per-status automation tasks.</p>
     </div>
     <% if @project %>
       <%= link_to "Back to Board", board_project_path(@project), class: "text-sm text-slate-400 hover:text-slate-200" %>
@@ -16,13 +16,13 @@
 
   <div class="grid gap-4">
     <% @statuses.each do |status| %>
-      <% config = @hook_configs[status] || HookConfig.new(status: status) %>
+      <% config = @task_configs[status] || HookConfig.new(status: status) %>
       <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
         <div class="flex items-center justify-between">
           <h2 class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500"><%= status.tr("_", " ") %></h2>
           <span class="text-xs text-slate-500"><%= @project ? "Project override" : "Global default" %></span>
         </div>
-        <%= form_with url: (@project ? upsert_project_hook_configs_path(@project) : upsert_hook_configs_path), method: :patch, scope: :hook_config, class: "mt-4 grid gap-4", data: { controller: "agent-model", agent_model_map_value: @agent_models_map.to_json, agent_model_flags_map_value: @agent_flags_map.to_json } do |form| %>
+        <%= form_with url: (@project ? upsert_project_task_configs_path(@project) : upsert_task_configs_path), method: :patch, scope: :hook_config, class: "mt-4 grid gap-4", data: { controller: "agent-model", agent_model_map_value: @agent_models_map.to_json, agent_model_flags_map_value: @agent_flags_map.to_json } do |form| %>
           <%= hidden_field_tag :status, status %>
           <div class="flex flex-wrap items-center gap-4">
             <label class="flex items-center gap-2 text-sm text-slate-300">

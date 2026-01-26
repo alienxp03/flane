@@ -45,7 +45,7 @@ class CreateKanbanTables < ActiveRecord::Migration[8.1]
     end
     add_index :agent_providers, :name, unique: true
 
-    create_table :hook_configs do |t|
+    create_table :task_configs do |t|
       t.references :project, foreign_key: true
       t.string :status, null: false
       t.boolean :enabled, null: false, default: false
@@ -54,7 +54,7 @@ class CreateKanbanTables < ActiveRecord::Migration[8.1]
       t.text :instruction
       t.timestamps
     end
-    add_index :hook_configs, [ :project_id, :status ]
+    add_index :task_configs, [ :project_id, :status ]
 
     create_table :ticket_status_entries do |t|
       t.references :ticket, null: false, foreign_key: true
@@ -65,7 +65,7 @@ class CreateKanbanTables < ActiveRecord::Migration[8.1]
     end
     add_index :ticket_status_entries, [ :ticket_id, :sequence ], unique: true
 
-    create_table :hook_runs do |t|
+    create_table :task_runs do |t|
       t.references :ticket, null: false, foreign_key: true
       t.references :ticket_status_entry, null: false, foreign_key: true
       t.string :status, null: false
@@ -80,6 +80,6 @@ class CreateKanbanTables < ActiveRecord::Migration[8.1]
       t.text :error_message
       t.timestamps
     end
-    add_index :hook_runs, [ :ticket_id, :ticket_status_entry_id ]
+    add_index :task_runs, [ :ticket_id, :ticket_status_entry_id ]
   end
 end

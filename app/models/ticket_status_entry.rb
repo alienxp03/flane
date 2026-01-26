@@ -1,13 +1,13 @@
 class TicketStatusEntry < ApplicationRecord
   belongs_to :ticket
-  has_many :hook_runs, dependent: :destroy
+  has_many :task_runs, dependent: :destroy
 
   validates :status, presence: true, inclusion: { in: Ticket::STATUSES.values }
   validates :sequence, presence: true, numericality: { greater_than: 0 }
   validates :entered_at, presence: true
 
   before_validation :assign_entry_metadata, on: :create
-  after_create :enqueue_auto_hook
+  after_create :enqueue_auto_task
 
   def self.record!(ticket:, status:)
     create!(ticket: ticket, status: status)
@@ -20,7 +20,7 @@ class TicketStatusEntry < ApplicationRecord
     self.sequence ||= (ticket.ticket_status_entries.maximum(:sequence) || 0) + 1
   end
 
-  def enqueue_auto_hook
-    Hooks::TriggerService.new(self).enqueue_auto
+  def enqueue_auto_task
+    Tasks::TriggerService.new(self).enqueue_auto
   end
 end

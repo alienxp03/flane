@@ -1,4 +1,4 @@
-class HookConfig < ApplicationRecord
+class TaskConfig < ApplicationRecord
   belongs_to :project, optional: true
 
   validates :status, presence: true, inclusion: { in: Ticket::STATUSES.values }
@@ -18,7 +18,7 @@ class HookConfig < ApplicationRecord
   private
 
   def global_status_unique
-    if HookConfig.where(project_id: nil, status: status).where.not(id: id).exists?
+    if TaskConfig.where(project_id: nil, status: status).where.not(id: id).exists?
       errors.add(:status, "already configured globally")
     end
   end

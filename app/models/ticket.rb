@@ -20,7 +20,7 @@ class Ticket < ApplicationRecord
   has_many :ticket_tags, dependent: :destroy
   has_many :tags, through: :ticket_tags
   has_many :ticket_status_entries, dependent: :destroy
-  has_many :hook_runs, dependent: :destroy
+  has_many :task_runs, dependent: :destroy
 
   enum :status, STATUSES, prefix: true
   enum :priority, PRIORITIES, prefix: true
