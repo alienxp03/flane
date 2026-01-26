@@ -9,9 +9,11 @@ import KanbanController from "./kanban_controller"
 import MarkdownPreviewController from "./markdown_preview_controller"
 import DirectoryPickerController from "./directory_picker_controller"
 import AgentModelController from "./agent_model_controller"
+import TaskNotificationsController from "./task_notifications_controller"
 
 application.register("hello", HelloController)
 application.register("kanban", KanbanController)
 application.register("markdown-preview", MarkdownPreviewController)
 application.register("directory-picker", DirectoryPickerController)
 application.register("agent-model", AgentModelController)
+application.register("task-notifications", TaskNotificationsController)
