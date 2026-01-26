@@ -62,9 +62,9 @@
                     • Finished: <%= run.finished_at.strftime("%Y-%m-%d %H:%M") %>
                   <% end %>
                 </div>
-                <% if run.logs.present? %>
-                  <pre class="mt-3 whitespace-pre-wrap rounded-lg bg-slate-900/70 p-3 text-[11px] text-slate-200"><%= run.logs %></pre>
-                <% end %>
+                <div class="mt-3">
+                  <%= render "tickets/task_run_events", run: run %>
+                </div>
                 <% if run.error_message.present? %>
                   <p class="mt-2 text-rose-400"><%= run.error_message %></p>
                 <% end %>
