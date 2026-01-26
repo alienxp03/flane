@@ -29,11 +29,11 @@ RSpec.describe Ticket, type: :model do
     expect(ticket.ticket_status_entries.order(:sequence).last.status).to eq("ready")
   end
 
-  it "enqueues a hook job once per status entry" do
-    HookConfig.create!(status: "backlog", enabled: true, instruction: "Do it")
+  it "enqueues a task job once per status entry" do
+    TaskConfig.create!(status: "backlog", enabled: true, instruction: "Do it")
 
     expect {
       project.tickets.create!(title: "Task", priority: "p2", status: "backlog")
-    }.to have_enqueued_job(HookRunnerJob).once
+    }.to have_enqueued_job(TaskRunnerJob).once
   end
 end

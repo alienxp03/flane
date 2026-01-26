@@ -4,7 +4,8 @@ class TicketsController < ApplicationController
 
   def show
     @status_entry = @ticket.ticket_status_entries.order(:sequence).last
-    @hook_runs = @ticket.hook_runs.order(created_at: :desc)
+    @task_runs = @ticket.task_runs.order(created_at: :desc)
+    @task_running = @ticket.task_runs.where(finished_at: nil).exists?
   end
 
   def new

@@ -28,13 +28,13 @@ Rails.application.routes.draw do
       end
     end
 
-    resources :hook_configs, only: [ :index ] do
+    resources :task_configs, only: [ :index ] do
       patch :upsert, on: :collection
     end
-    resources :hook_runs, only: [ :create ]
+    resources :task_runs, only: [ :create ]
   end
 
-  resources :hook_configs, only: [ :index ] do
+  resources :task_configs, only: [ :index ] do
     patch :upsert, on: :collection
   end
   resources :agent_providers, only: [ :index, :create ]

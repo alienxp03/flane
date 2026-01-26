@@ -1,9 +1,9 @@
-class HookConfigsController < ApplicationController
+class TaskConfigsController < ApplicationController
   before_action :set_project
 
   def index
     @statuses = Ticket::STATUSES.values
-    @hook_configs = hook_configs_for_scope.index_by(&:status)
+    @task_configs = task_configs_for_scope.index_by(&:status)
     @agent_provider_options = agent_provider_options
     @agent_models_map = AiAgent::BUILT_IN_PROVIDERS.merge(
       AgentProvider.order(:name).pluck(:name).index_with { [] }
@@ -15,12 +15,12 @@ class HookConfigsController < ApplicationController
   end
 
   def upsert
-    config = hook_configs_for_scope.find_or_initialize_by(status: params[:status])
-    if config.update(hook_config_params)
-      redirect_to hook_configs_redirect_path
+    config = task_configs_for_scope.find_or_initialize_by(status: params[:status])
+    if config.update(task_config_params)
+      redirect_to task_configs_redirect_path
     else
       @statuses = Ticket::STATUSES.values
-      @hook_configs = hook_configs_for_scope.index_by(&:status)
+      @task_configs = task_configs_for_scope.index_by(&:status)
       @agent_provider_options = agent_provider_options
       @agent_models_map = AiAgent::BUILT_IN_PROVIDERS.merge(
         AgentProvider.order(:name).pluck(:name).index_with { [] }
@@ -39,22 +39,22 @@ class HookConfigsController < ApplicationController
     @project = Project.find(params[:project_id]) if params[:project_id]
   end
 
-  def hook_configs_for_scope
-    return HookConfig.global unless @project
+  def task_configs_for_scope
+    return TaskConfig.global unless @project
 
-    HookConfig.where(project_id: @project.id)
+    TaskConfig.where(project_id: @project.id)
   end
 
-  def hook_configs_redirect_path
+  def task_configs_redirect_path
     if @project
-      project_hook_configs_path(@project)
+      project_task_configs_path(@project)
     else
-      hook_configs_path
+      task_configs_path
     end
   end
 
-  def hook_config_params
-    params.require(:hook_config).permit(:enabled, :agent_provider, :agent_model, :flags, :instruction)
+  def task_config_params
+    params.require(:task_config).permit(:enabled, :agent_provider, :agent_model, :flags, :instruction)
   end
 
   def agent_provider_options

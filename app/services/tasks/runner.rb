@@ -3,7 +3,7 @@ require "open3"
 require "ostruct"
 require "pty"
 
-module Hooks
+module Tasks
   class Runner
     def initialize(status_entry, trigger: "auto")
       @status_entry = status_entry
@@ -13,9 +13,9 @@ module Hooks
     end
 
     def call
-      config = HookConfig.effective_for(project: @project, status: @status_entry.status)
+      config = TaskConfig.effective_for(project: @project, status: @status_entry.status)
       unless runnable?(config)
-        return create_run(result: "skipped", error_message: "Hook not configured for this status.", config: config)
+        return create_run(result: "skipped", error_message: "Task not configured for this status.", config: config)
       end
 
       resolution = resolve_working_dir
@@ -26,7 +26,7 @@ module Hooks
 
       command, env, instruction_override = command_for(config)
       started_at = Time.current
-      run = HookRun.create!(
+      run = TaskRun.create!(
         ticket: @ticket,
         ticket_status_entry: @status_entry,
         status: @status_entry.status,
@@ -51,7 +51,7 @@ module Hooks
         logs: logs,
         response_events: response_events,
         usage: usage || {},
-        error_message: (status.success? ? nil : stderr.presence || "Hook command failed.")
+        error_message: (status.success? ? nil : stderr.presence || "Task command failed.")
       )
       apply_response_effects(config.agent_provider.to_s, response_events, usage)
       run
@@ -70,7 +70,7 @@ module Hooks
     end
 
     def create_run(result:, error_message: nil, config: nil)
-      HookRun.create!(
+      TaskRun.create!(
         ticket: @ticket,
         ticket_status_entry: @status_entry,
         status: @status_entry.status,
@@ -101,12 +101,12 @@ module Hooks
       when "codex"
         env["SELECTED_MODEL"] = config.agent_model.to_s
         env["FLAGS"] = flags
-        env["HOOK_INSTRUCTION"] = config.instruction.to_s
+        env["TASK_INSTRUCTION"] = config.instruction.to_s
         env["TICKET_TITLE"] = @ticket.title.to_s
         env["TICKET_DESCRIPTION"] = @ticket.description.to_s
         env["TICKET_CRITERIA"] = @ticket.acceptance_criteria.to_s
         command = <<~'CMD'.strip
-          codex exec --model $SELECTED_MODEL $FLAGS --json "$HOOK_INSTRUCTION \
+          codex exec --model $SELECTED_MODEL $FLAGS --json "$TASK_INSTRUCTION \
             Title: $TICKET_TITLE \
             Description: $TICKET_DESCRIPTION \
             Acceptance Criteria: $TICKET_CRITERIA"
@@ -184,7 +184,7 @@ module Hooks
     end
 
     def update_ticket_usage_totals(status, usage)
-      totals = @ticket.hook_usage_totals || {}
+      totals = @ticket.task_usage_totals || {}
       status_key = status.to_s
       status_totals = totals[status_key] || {}
 
@@ -195,7 +195,7 @@ module Hooks
       end
 
       totals[status_key] = status_totals
-      @ticket.update!(hook_usage_totals: totals)
+      @ticket.update!(task_usage_totals: totals)
     end
 
     def execute(command, env, instruction, working_dir)
