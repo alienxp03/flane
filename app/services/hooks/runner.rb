@@ -1,0 +1,302 @@
+require "json"
+require "open3"
+require "ostruct"
+require "pty"
+
+module Hooks
+  class Runner
+    def initialize(status_entry, trigger: "auto")
+      @status_entry = status_entry
+      @ticket = status_entry.ticket
+      @project = @ticket.project
+      @trigger = trigger
+    end
+
+    def call
+      config = HookConfig.effective_for(project: @project, status: @status_entry.status)
+      unless runnable?(config)
+        return create_run(result: "skipped", error_message: "Hook not configured for this status.", config: config)
+      end
+
+      resolution = resolve_working_dir
+      if resolution[:error].present?
+        return create_run(result: "skipped", error_message: resolution[:error], config: config)
+      end
+      @working_dir = resolution[:path]
+
+      command, env, instruction_override = command_for(config)
+      started_at = Time.current
+      run = HookRun.create!(
+        ticket: @ticket,
+        ticket_status_entry: @status_entry,
+        status: @status_entry.status,
+        agent_provider: config.agent_provider,
+        agent_model: config.agent_model,
+        trigger: @trigger,
+        started_at: started_at,
+        result: "failure"
+      )
+
+      instruction = instruction_override.nil? ? config.instruction.to_s : instruction_override
+      stdout, stderr, status = execute(command, env, instruction, @working_dir)
+      finished_at = Time.current
+      logs = [ stdout, stderr ].reject(&:blank?).join("\n")
+      response_events = parse_response_events(logs)
+      usage = extract_usage(response_events)
+      result = status.success? ? "success" : "failure"
+      run.update!(
+        finished_at: finished_at,
+        duration_seconds: (finished_at - started_at).round,
+        result: result,
+        logs: logs,
+        response_events: response_events,
+        usage: usage || {},
+        error_message: (status.success? ? nil : stderr.presence || "Hook command failed.")
+      )
+      apply_response_effects(config.agent_provider.to_s, response_events, usage)
+      run
+    rescue StandardError => e
+      create_run(result: "failure", error_message: e.message)
+    end
+
+    private
+
+    def runnable?(config)
+      return false if config.nil?
+      return false unless config.enabled?
+      return false if config.instruction.to_s.strip.empty?
+
+      true
+    end
+
+    def create_run(result:, error_message: nil, config: nil)
+      HookRun.create!(
+        ticket: @ticket,
+        ticket_status_entry: @status_entry,
+        status: @status_entry.status,
+        agent_provider: config&.agent_provider,
+        agent_model: config&.agent_model,
+        trigger: @trigger,
+        started_at: Time.current,
+        finished_at: Time.current,
+        duration_seconds: 0,
+        result: result,
+        error_message: error_message
+      )
+    end
+
+    def command_for(config)
+      provider = config.agent_provider.to_s.strip
+      env = {}
+      if AiAgent.built_in_provider?(provider)
+        command = provider
+      else
+        custom = AgentProvider.find_by(name: provider)
+        command = custom&.command.to_s
+        env.merge!(custom&.env_vars || {})
+      end
+
+      flags = config.flags.to_s.strip
+      case provider
+      when "codex"
+        env["SELECTED_MODEL"] = config.agent_model.to_s
+        env["FLAGS"] = flags
+        env["HOOK_INSTRUCTION"] = config.instruction.to_s
+        env["TICKET_TITLE"] = @ticket.title.to_s
+        env["TICKET_DESCRIPTION"] = @ticket.description.to_s
+        env["TICKET_CRITERIA"] = @ticket.acceptance_criteria.to_s
+        command = <<~'CMD'.strip
+          codex exec --model $SELECTED_MODEL $FLAGS --json "$HOOK_INSTRUCTION \
+            Title: $TICKET_TITLE \
+            Description: $TICKET_DESCRIPTION \
+            Acceptance Criteria: $TICKET_CRITERIA"
+        CMD
+        return [ command, env, "" ]
+      when "claude"
+        env["MODEL"] = config.agent_model.to_s
+        env["FLAGS"] = flags
+        env["PROMPT"] = build_prompt(config)
+        command = 'claude --output-format json --model $MODEL $FLAGS --print "$PROMPT"'
+        return [ command, env, "" ]
+      end
+
+      command = [ command, flags.presence ].compact.join(" ")
+
+      [ command, env, nil ]
+    end
+
+    def build_prompt(config)
+      instruction = config.instruction.to_s
+      [
+        instruction.presence,
+        "Title: #{@ticket.title}",
+        "Description: #{@ticket.description}",
+        "Acceptance Criteria: #{@ticket.acceptance_criteria}"
+      ].compact.join("\n")
+    end
+
+    def parse_response_events(output)
+      events = []
+      output.to_s.each_line do |line|
+        candidate = line.strip
+        next if candidate.empty?
+        next unless candidate.start_with?("{") && candidate.end_with?("}")
+
+        begin
+          events << JSON.parse(candidate)
+        rescue JSON::ParserError
+          next
+        end
+      end
+      events
+    end
+
+    def extract_usage(events)
+      events.reverse_each do |event|
+        usage = event["usage"]
+        return usage if usage.is_a?(Hash)
+      end
+      nil
+    end
+
+    def apply_response_effects(provider, response_events, usage)
+      if provider == "codex"
+        agent_texts = extract_agent_messages(response_events)
+        if agent_texts.any?
+          @ticket.update!(description: agent_texts.join("\n\n"))
+        end
+      end
+
+      return if usage.blank?
+
+      update_ticket_usage_totals(@status_entry.status, usage)
+    end
+
+    def extract_agent_messages(events)
+      events.filter_map do |event|
+        next unless event["type"] == "item.completed"
+        item = event["item"]
+        next unless item.is_a?(Hash) && item["type"] == "agent_message"
+
+        text = item["text"].to_s.strip
+        text.presence
+      end
+    end
+
+    def update_ticket_usage_totals(status, usage)
+      totals = @ticket.hook_usage_totals || {}
+      status_key = status.to_s
+      status_totals = totals[status_key] || {}
+
+      usage.each do |key, value|
+        next unless value.is_a?(Numeric)
+
+        status_totals[key] = status_totals.fetch(key, 0) + value
+      end
+
+      totals[status_key] = status_totals
+      @ticket.update!(hook_usage_totals: totals)
+    end
+
+    def execute(command, env, instruction, working_dir)
+      return [ "", "Missing command for provider.", OpenStruct.new(success?: false) ] if command.blank?
+
+      Dir.chdir(working_dir) do
+        stdout, stderr, status = Open3.capture3(env, command, stdin_data: instruction)
+        if !status.success? && stderr.to_s.include?("stdin is not a terminal")
+          pty_stdout, pty_status = execute_with_pty(command, env, instruction)
+          return [ pty_stdout, "", pty_status ]
+        end
+        [ stdout, stderr, status ]
+      end
+    end
+
+    def execute_with_pty(command, env, instruction)
+      output = +""
+      status = nil
+      PTY.spawn(env, command) do |reader, writer, pid|
+        if instruction.present?
+          writer.write(instruction)
+          writer.write("\n") unless instruction.end_with?("\n")
+        end
+        writer.close
+        begin
+          reader.each { |line| output << line }
+        rescue Errno::EIO
+          # PTY raises EIO on EOF; ignore.
+        end
+        _, status = Process.wait2(pid)
+      end
+      [ output, status ]
+    end
+
+    def resolve_working_dir
+      return { error: "Project is not a git worktree." } unless git_worktree?(@project.path)
+
+      branch = current_branch(@project.path)
+      return { error: "Unable to determine current branch." } if branch.blank?
+
+      if main_branch?(branch) || detached_head?(branch)
+        worktree_path = File.join(@project.path, "worktree")
+        return { error: "Worktree path exists but is not a git worktree." } if File.exist?(worktree_path) && !git_worktree?(worktree_path)
+
+        if git_worktree?(worktree_path)
+          ensure_branch_in_worktree(worktree_path)
+          return { path: worktree_path }
+        end
+
+        create_worktree(worktree_path)
+        return { path: worktree_path }
+      end
+
+      { path: @project.path }
+    rescue StandardError => e
+      { error: e.message }
+    end
+
+    def git_worktree?(path)
+      Dir.chdir(path) do
+        system("git", "rev-parse", "--is-inside-work-tree", out: File::NULL, err: File::NULL)
+      end
+    rescue StandardError
+      false
+    end
+
+    def current_branch(path)
+      Dir.chdir(path) do
+        `git rev-parse --abbrev-ref HEAD`.strip
+      end
+    rescue StandardError
+      ""
+    end
+
+    def main_branch?(branch)
+      branch == "main" || branch == "master"
+    end
+
+    def detached_head?(branch)
+      branch == "HEAD"
+    end
+
+    def ensure_branch_in_worktree(path)
+      branch = current_branch(path)
+      return unless main_branch?(branch) || detached_head?(branch)
+
+      new_branch = unique_branch_name
+      Dir.chdir(path) do
+        system("git", "switch", "-c", new_branch, out: File::NULL, err: File::NULL)
+      end
+    end
+
+    def create_worktree(path)
+      new_branch = unique_branch_name
+      Dir.chdir(@project.path) do
+        system("git", "worktree", "add", "-b", new_branch, path, out: File::NULL, err: File::NULL)
+      end
+    end
+
+    def unique_branch_name
+      "hook-#{@ticket.id}-#{@status_entry.sequence}-#{Time.current.to_i}"
+    end
+  end
+end

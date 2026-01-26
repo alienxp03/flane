@@ -38,5 +38,8 @@ module Flane
 
     # Don't generate system test files.
     config.generators.system_tests = nil
+
+    # Background jobs via SolidQueue.
+    config.active_job.queue_adapter = :solid_queue
   end
 end
