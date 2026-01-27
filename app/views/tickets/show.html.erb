@@ -30,7 +30,6 @@
       <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Task Status</h2>
-          <% refine_enabled = @refine_task_config&.runnable? %>
           <% if @task_running %>
             <button disabled class="rounded-full bg-slate-700/40 px-3 py-1 text-xs font-semibold text-slate-500 cursor-not-allowed flex items-center gap-1.5">
               <svg class="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -40,11 +39,28 @@
               Task Running...
             </button>
           <% else %>
-            <div class="flex items-center gap-2">
-              <% if refine_enabled %>
-                <%= button_to "Refine", custom_project_task_runs_path(@project, name: "refine", ticket_id: @ticket.id), method: :post, class: "rounded-full bg-sky-500/20 px-3 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/30", form: { data: { controller: "task-rerun", action: "submit->task-rerun#submit" } }, data: { "task-rerun-target": "button" } %>
+            <div class="flex flex-wrap items-center gap-2">
+              <% task_buttons = [] %>
+              <% (@allowed_task_kinds || []).each do |kind| %>
+                <% config = @task_configs[kind] %>
+                <% next unless config&.runnable? %>
+                <% label = TaskConfig.kind_label(kind) %>
+                <% primary = (kind == @default_task_kind) %>
+                <% classes = if primary
+                  "rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30"
+                else
+                  "rounded-full bg-slate-800/60 px-3 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                end %>
+                <% task_buttons << [kind, label, classes] %>
               <% end %>
-              <%= button_to "Rerun Task", project_task_runs_path(@project, ticket_id: @ticket.id), method: :post, class: "rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30", form: { data: { controller: "task-rerun", action: "submit->task-rerun#submit" } }, data: { "task-rerun-target": "button" } %>
+
+              <% if task_buttons.any? %>
+                <% task_buttons.each do |kind, label, classes| %>
+                  <%= button_to label, project_task_runs_path(@project, ticket_id: @ticket.id), params: { task_kind: kind }, method: :post, class: classes, form: { data: { controller: "task-rerun", action: "submit->task-rerun#submit" } }, data: { "task-rerun-target": "button" } %>
+                <% end %>
+              <% else %>
+                <p class="text-xs text-slate-500">No runnable tasks configured.</p>
+              <% end %>
             </div>
           <% end %>
         </div>
@@ -106,10 +122,11 @@
       <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
         <h2 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Task Usage</h2>
         <% usage_totals = @ticket.task_usage_totals || {} %>
-        <% current_usage = usage_totals[@ticket.status] || {} %>
+        <% current_key = @last_task_run&.task_kind %>
+        <% current_usage = current_key ? (usage_totals[current_key] || {}) : {} %>
         <div class="mt-4 space-y-4 text-sm text-slate-200">
           <div>
-            <p class="text-xs text-slate-500">Current Status (<%= @ticket.display_status %>)</p>
+            <p class="text-xs text-slate-500">Most Recent Task (<%= current_key ? TaskConfig.kind_label(current_key) : "None" %>)</p>
             <% if current_usage.present? %>
               <p class="mt-1 text-xs text-slate-300"><%= current_usage.map { |key, value| "#{key}: #{value}" }.join(" • ") %></p>
             <% else %>
@@ -117,14 +134,14 @@
             <% end %>
           </div>
           <div>
-            <p class="text-xs text-slate-500">All Statuses</p>
+            <p class="text-xs text-slate-500">All Tasks</p>
             <div class="mt-2 space-y-2">
-              <% Ticket::STATUSES.values.each do |status| %>
-                <% status_usage = usage_totals[status] %>
-                <% next if status_usage.blank? %>
+              <% TaskConfig.kinds.each do |kind| %>
+                <% task_usage = usage_totals[kind] %>
+                <% next if task_usage.blank? %>
                 <div>
-                  <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500"><%= status.tr("_", " ").titleize %></p>
-                  <p class="mt-1 text-xs text-slate-300"><%= status_usage.map { |key, value| "#{key}: #{value}" }.join(" • ") %></p>
+                  <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500"><%= TaskConfig.kind_label(kind) %></p>
+                  <p class="mt-1 text-xs text-slate-300"><%= task_usage.map { |key, value| "#{key}: #{value}" }.join(" • ") %></p>
                 </div>
               <% end %>
               <% if usage_totals.blank? %>

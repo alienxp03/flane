@@ -32,7 +32,6 @@ Rails.application.routes.draw do
       patch :upsert, on: :collection
     end
     resources :task_runs, only: [ :create ] do
-      post ":name", on: :collection, action: :custom, as: :custom
     end
   end
 

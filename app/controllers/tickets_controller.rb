@@ -5,8 +5,6 @@ class TicketsController < ApplicationController
   def show
     load_task_status
     return render partial: "tickets/panel" if turbo_frame_request?
-
-    @refine_task_config = TaskConfig.effective_custom_for(project: @project, name: "refine")
   end
 
   def new
@@ -115,6 +113,9 @@ class TicketsController < ApplicationController
   def load_task_status
     @task_running = @ticket.task_runs.where(finished_at: nil).exists?
     @last_task_run = @ticket.task_runs.order(created_at: :desc).first
+    @task_configs = TaskConfig.where(kind: TaskConfig.kinds).index_by(&:kind)
+    @allowed_task_kinds = Tasks::TriggerService.allowed_task_kinds_for(@ticket.status)
+    @default_task_kind = Tasks::TriggerService.default_task_for(@ticket.status)
   end
 
   def assign_tags

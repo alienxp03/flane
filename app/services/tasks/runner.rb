@@ -5,19 +5,19 @@ require "pty"
 
 module Tasks
   class Runner
-    def initialize(status_entry, trigger: "auto", task_kind: TaskConfig::KIND_STATUS, task_name: nil)
+    def initialize(status_entry, trigger: "auto", task_kind: TaskConfig::KIND_PLAN, task_name: nil)
       @status_entry = status_entry
       @ticket = status_entry.ticket
       @project = @ticket.project
       @trigger = trigger
-      @task_kind = task_kind.presence || TaskConfig::KIND_STATUS
-      @task_name = task_name
+      @task_kind = task_kind.presence || TaskConfig::KIND_PLAN
+      @task_name = task_name.presence || @task_kind
     end
 
     def call
       config = resolve_task_config
       unless runnable?(config)
-        message = @task_kind == TaskConfig::KIND_CUSTOM ? "Task not configured for this action." : "Task not configured for this status."
+        message = "Task not configured for this action."
         return create_run(result: "skipped", error_message: message, config: config)
       end
 
@@ -59,6 +59,7 @@ module Tasks
         error_message: (status.success? ? nil : stderr.presence || "Task command failed.")
       )
       apply_response_effects(config, response_events, usage, success: result == "success")
+      apply_status_transitions
       broadcast_completion(run)
       run
     rescue StandardError => e
@@ -77,14 +78,7 @@ module Tasks
     end
 
     def resolve_task_config
-      if @task_kind == TaskConfig::KIND_CUSTOM
-        return nil if @task_name.to_s.strip.empty?
-
-        TaskConfig.effective_custom_for(project: @project, name: @task_name)
-      else
-        @task_name ||= @status_entry.status
-        TaskConfig.effective_for(project: @project, status: @status_entry.status)
-      end
+      TaskConfig.for_kind(@task_kind)
     end
 
     def create_run(result:, error_message: nil, config: nil)
@@ -93,7 +87,7 @@ module Tasks
         ticket_status_entry: @status_entry,
         status: @status_entry.status,
         task_kind: @task_kind,
-        task_name: @task_name || @status_entry.status,
+        task_name: @task_name,
         agent_provider: config&.agent_provider,
         agent_model: config&.agent_model,
         trigger: @trigger,
@@ -197,11 +191,7 @@ module Tasks
     end
 
     def apply_response_effects(config, response_events, usage, success:)
-      if config&.custom_kind? && config.name == "refine"
-        return unless success
-
-        apply_refine_response(response_events)
-      elsif config&.status_kind? && config.agent_provider.to_s == "codex"
+      if config&.agent_provider.to_s == "codex" && @task_kind == TaskConfig::KIND_EXECUTE
         agent_texts = extract_agent_messages(response_events)
         if agent_texts.any?
           @ticket.update!(description: agent_texts.join("\n\n"))
@@ -224,91 +214,6 @@ module Tasks
       end
     end
 
-    def extract_text_payloads(events)
-      texts = []
-      events.each do |event|
-        if event["type"] == "item.completed"
-          item = event["item"]
-          if item.is_a?(Hash) && item["type"] == "agent_message"
-            texts << item["text"]
-          end
-        elsif event["content"].is_a?(Array)
-          event["content"].each do |content_item|
-            next unless content_item.is_a?(Hash)
-            next unless content_item["type"] == "text"
-
-            texts << content_item["text"]
-          end
-        elsif event["text"].is_a?(String)
-          texts << event["text"]
-        end
-      end
-
-      texts.map { |text| text.to_s.strip }.reject(&:blank?)
-    end
-
-    def apply_refine_response(response_events)
-      payload = extract_refine_payload(response_events)
-      return if payload.blank?
-
-      updates = {}
-      title = (payload["title"] || payload["Title"]).to_s.strip
-      description = (payload["description"] || payload["Description"]).to_s.strip
-      criteria = (payload["acceptance_criteria"] || payload["acceptanceCriteria"]).to_s.strip
-
-      updates[:title] = title if title.present?
-      updates[:acceptance_criteria] = criteria if criteria.present?
-      if description.present?
-        existing = @ticket.description.to_s.strip
-        updates[:description] = [existing, description].reject(&:blank?).join("\n\n")
-      end
-
-      @ticket.update!(updates) if updates.any?
-    end
-
-    def extract_refine_payload(response_events)
-      response_events.each do |event|
-        next unless event.is_a?(Hash)
-
-        if refine_payload?(event)
-          return event.slice("title", "description", "acceptance_criteria")
-        end
-      end
-
-      extract_text_payloads(response_events).each do |text|
-        payload = parse_json_payload(text)
-        return payload if payload.is_a?(Hash)
-      end
-      nil
-    end
-
-    def refine_payload?(payload)
-      payload.key?("title") || payload.key?("Title") ||
-        payload.key?("description") || payload.key?("Description") ||
-        payload.key?("acceptance_criteria") || payload.key?("acceptanceCriteria")
-    end
-
-    def parse_json_payload(text)
-      candidate = text.to_s.strip
-      return nil if candidate.empty?
-
-      if candidate.start_with?("{") && candidate.end_with?("}")
-        return JSON.parse(candidate)
-      end
-
-      fenced = candidate.match(/```json\s*(\{.*?\})\s*```/m)
-      if fenced
-        return JSON.parse(fenced[1])
-      end
-
-      inline = candidate.match(/(\{.*\})/m)
-      return JSON.parse(inline[1]) if inline
-
-      nil
-    rescue JSON::ParserError
-      nil
-    end
-
     def update_ticket_usage_totals(key, usage)
       totals = @ticket.task_usage_totals || {}
       usage_key = key.to_s
@@ -325,9 +230,14 @@ module Tasks
     end
 
     def usage_tracking_key
-      return @task_name.to_s if @task_kind == TaskConfig::KIND_CUSTOM
+      @task_kind.to_s
+    end
 
-      @status_entry.status.to_s
+    def apply_status_transitions
+      return unless @task_kind == TaskConfig::KIND_EXECUTE
+      return if @ticket.status == Ticket::STATUSES[:review]
+
+      @ticket.update!(status: Ticket::STATUSES[:review])
     end
 
     def execute(command, env, instruction, working_dir)
@@ -364,6 +274,7 @@ module Tasks
 
     def resolve_working_dir
       return { error: "Project is not a git worktree." } unless git_worktree?(@project.path)
+      return { path: @project.path } unless @task_kind == TaskConfig::KIND_EXECUTE
 
       branch = current_branch(@project.path)
       return { error: "Unable to determine current branch." } if branch.blank?

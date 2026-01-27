@@ -24,13 +24,13 @@ RSpec.describe Ticket, type: :model do
     ticket = project.tickets.create!(title: "Task", priority: "p2", status: "backlog")
     expect(ticket.ticket_status_entries.count).to eq(1)
 
-    ticket.update!(status: "ready")
+    ticket.update!(status: "in_progress")
     expect(ticket.ticket_status_entries.count).to eq(2)
-    expect(ticket.ticket_status_entries.order(:sequence).last.status).to eq("ready")
+    expect(ticket.ticket_status_entries.order(:sequence).last.status).to eq("in_progress")
   end
 
   it "enqueues a task job once per status entry" do
-    TaskConfig.create!(status: "backlog", enabled: true, instruction: "Do it")
+    TaskConfig.create!(kind: "plan", enabled: true, instruction: "Do it")
 
     expect {
       project.tickets.create!(title: "Task", priority: "p2", status: "backlog")
