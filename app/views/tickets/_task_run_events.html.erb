@@ -1,0 +1,120 @@
+<%# Displays formatted audit log events for a task run %>
+<%# Local variables: run (TaskRun instance) %>
+
+<% events = run.response_events || [] %>
+
+<% if events.any? %>
+  <div class="space-y-3">
+    <% events.each_with_index do |event, index| %>
+      <% case event["type"] %>
+      <% when "thread.started" %>
+        <div class="flex items-center gap-2 text-[10px] text-slate-500">
+          <div class="h-1.5 w-1.5 rounded-full bg-emerald-500"></div>
+          <span>Thread started</span>
+          <span class="font-mono text-slate-600"><%= event["thread_id"].to_s[0..7] %></span>
+        </div>
+
+      <% when "turn.started" %>
+        <% turn_number = events[0...index].count { |e| e["type"] == "turn.started" } + 1 %>
+        <div class="flex items-center gap-2 pt-2">
+          <div class="h-px flex-1 bg-slate-800"></div>
+          <span class="text-[10px] uppercase tracking-wider text-slate-600">Turn <%= turn_number %></span>
+          <div class="h-px flex-1 bg-slate-800"></div>
+        </div>
+
+      <% when "item.completed" %>
+        <% item = event["item"] || {} %>
+        <% item_type = item["type"].to_s %>
+        <% item_text = item["text"].to_s.strip %>
+
+        <% if item_type == "reasoning" && item_text.present? %>
+          <%# Reasoning/thinking - collapsible with muted styling %>
+          <details class="group rounded-lg border border-slate-800/50 bg-slate-900/30">
+            <summary class="flex cursor-pointer items-center gap-2 px-3 py-2 text-xs text-slate-400 hover:text-slate-300">
+              <svg class="h-3.5 w-3.5 text-violet-400/70" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              </svg>
+              <span>Reasoning</span>
+              <svg class="ml-auto h-3 w-3 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </summary>
+            <div class="border-t border-slate-800/50 px-3 py-2">
+              <pre class="whitespace-pre-wrap text-[11px] leading-relaxed text-slate-400"><%= item_text %></pre>
+            </div>
+          </details>
+
+        <% elsif item_type == "agent_message" && item_text.present? %>
+          <%# Agent message - primary display %>
+          <div class="rounded-lg border border-slate-700/50 bg-slate-800/40 px-3 py-2.5">
+            <div class="mb-1.5 flex items-center gap-1.5 text-[10px] text-slate-500">
+              <svg class="h-3 w-3 text-emerald-400/70" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+              </svg>
+              <span>Agent Response</span>
+            </div>
+            <div class="text-xs leading-relaxed text-slate-200"><%= simple_format(item_text, {}, wrapper_tag: "div", class: "space-y-2") %></div>
+          </div>
+
+        <% elsif item_text.present? %>
+          <%# Other item types %>
+          <div class="rounded-lg border border-slate-800/50 bg-slate-900/30 px-3 py-2">
+            <div class="mb-1 text-[10px] text-slate-500"><%= item_type.tr("_", " ").titleize %></div>
+            <pre class="whitespace-pre-wrap text-[11px] text-slate-300"><%= item_text %></pre>
+          </div>
+        <% end %>
+
+      <% when "turn.completed" %>
+        <% usage = event["usage"] || {} %>
+        <% if usage.any? %>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="text-[10px] text-slate-500">Usage:</span>
+            <% if usage["input_tokens"] %>
+              <span class="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] text-blue-300">
+                <svg class="mr-1 h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                </svg>
+                <%= number_with_delimiter(usage["input_tokens"]) %> in
+              </span>
+            <% end %>
+            <% if usage["cached_input_tokens"] && usage["cached_input_tokens"] > 0 %>
+              <span class="inline-flex items-center rounded-full bg-cyan-500/10 px-2 py-0.5 text-[10px] text-cyan-300">
+                <svg class="mr-1 h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+                </svg>
+                <%= number_with_delimiter(usage["cached_input_tokens"]) %> cached
+              </span>
+            <% end %>
+            <% if usage["output_tokens"] %>
+              <span class="inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-300">
+                <svg class="mr-1 h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                </svg>
+                <%= number_with_delimiter(usage["output_tokens"]) %> out
+              </span>
+            <% end %>
+          </div>
+        <% end %>
+
+      <% else %>
+        <%# Unknown event type - show raw %>
+        <div class="rounded border border-slate-800/30 bg-slate-950/50 px-2 py-1">
+          <pre class="text-[10px] text-slate-500"><%= event.to_json %></pre>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+<% elsif run.logs.present? %>
+  <%# Fallback to raw logs if no structured events %>
+  <details class="group">
+    <summary class="flex cursor-pointer items-center gap-2 text-[10px] text-slate-500 hover:text-slate-400">
+      <span>Raw Logs</span>
+      <svg class="h-3 w-3 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </summary>
+    <pre class="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900/70 p-3 text-[11px] text-slate-200"><%= run.logs %></pre>
+  </details>
+<% else %>
+  <p class="text-[11px] text-slate-500 italic">No logs recorded.</p>
+<% end %>
