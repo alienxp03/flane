@@ -30,26 +30,20 @@
   </div>
 
   <div class="grid gap-6">
-    <div data-controller="markdown-preview" data-markdown-preview-url-value="<%= preview_project_tickets_path(@project) %>">
+    <div>
       <div class="flex items-center justify-between">
         <%= form.label :description, class: "text-sm text-slate-300" %>
         <span class="text-xs text-slate-500">Markdown supported</span>
       </div>
-      <%= form.text_area :description, rows: 6, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", data: { action: "input->markdown-preview#update", markdown_preview_target: "input" } %>
-      <div class="mt-3 rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-sm text-slate-200" data-markdown-preview-target="output">
-        <%= render_markdown(@ticket.description) %>
-      </div>
+      <%= form.text_area :description, rows: 6, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
     </div>
 
-    <div data-controller="markdown-preview" data-markdown-preview-url-value="<%= preview_project_tickets_path(@project) %>">
+    <div>
       <div class="flex items-center justify-between">
         <%= form.label :acceptance_criteria, "Acceptance Criteria", class: "text-sm text-slate-300" %>
         <span class="text-xs text-slate-500">Markdown supported</span>
       </div>
-      <%= form.text_area :acceptance_criteria, rows: 6, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", data: { action: "input->markdown-preview#update", markdown_preview_target: "input" } %>
-      <div class="mt-3 rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-sm text-slate-200" data-markdown-preview-target="output">
-        <%= render_markdown(@ticket.acceptance_criteria) %>
-      </div>
+      <%= form.text_area :acceptance_criteria, rows: 6, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
     </div>
   </div>
 
