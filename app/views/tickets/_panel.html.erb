@@ -1,0 +1,121 @@
+<%= turbo_frame_tag "ticket_panel", data: { board_panel_target: "frame", action: "turbo:frame-load->board-panel#frameLoad" } do %>
+  <div class="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 text-slate-200 shadow-sm">
+    <% if flash.now[:notice].present? %>
+      <div class="mb-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+        <%= flash.now[:notice] %>
+      </div>
+    <% end %>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="text-[11px] uppercase tracking-[0.3em] text-slate-500">Ticket #<%= @ticket.id %></p>
+        <p class="mt-1 text-xs text-slate-400">Status: <%= @ticket.display_status %> • Priority: <%= @ticket.display_priority %></p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <%= link_to "Open full page", project_ticket_path(@project, @ticket), class: "rounded-full border border-slate-700 px-3 py-1 text-slate-200 hover:border-slate-500", data: { turbo_frame: "_top" } %>
+        <%= link_to "Close", board_project_path(@project), class: "rounded-full border border-slate-800 px-3 py-1 text-slate-400 hover:text-slate-200", data: { turbo_frame: "ticket_panel", action: "board-panel#close" } %>
+      </div>
+    </div>
+
+    <%= form_with model: [@project, @ticket], class: "mt-4 space-y-4", data: { turbo_stream: true } do |form| %>
+      <div>
+        <%= form.label :title, class: "text-xs uppercase tracking-[0.2em] text-slate-500" %>
+        <%= form.text_field :title, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", placeholder: "Ticket title" %>
+        <% if @ticket.errors[:title].any? %>
+          <p class="mt-1 text-xs text-rose-400"><%= @ticket.errors[:title].join(", ") %></p>
+        <% end %>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between">
+          <%= form.label :description, class: "text-xs uppercase tracking-[0.2em] text-slate-500" %>
+          <span class="text-[11px] text-slate-500">Markdown supported</span>
+        </div>
+        <%= form.text_area :description, rows: 5, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between">
+          <%= form.label :acceptance_criteria, "Acceptance Criteria", class: "text-xs uppercase tracking-[0.2em] text-slate-500" %>
+          <span class="text-[11px] text-slate-500">Markdown supported</span>
+        </div>
+        <%= form.text_area :acceptance_criteria, rows: 5, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <%= form.submit "Save changes", class: "rounded-full bg-emerald-500/20 px-4 py-2 text-sm font-medium text-emerald-200 hover:bg-emerald-500/30" %>
+        <span class="text-xs text-slate-500">Updates stay in the side panel.</span>
+      </div>
+    <% end %>
+
+    <div class="mt-6 border-t border-slate-800 pt-4">
+      <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Read-only details</p>
+      <div class="mt-3 grid gap-2 text-xs text-slate-300">
+        <div class="flex items-center justify-between">
+          <span>Status</span>
+          <span class="text-slate-100"><%= @ticket.display_status %></span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Priority</span>
+          <span class="text-slate-100"><%= @ticket.display_priority %></span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Agent provider</span>
+          <span class="text-slate-100"><%= @ticket.agent_provider.presence || @project.default_agent_provider.presence || "Global" %></span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Agent model</span>
+          <span class="text-slate-100"><%= @ticket.agent_model.presence || @project.default_agent_model.presence || "Global" %></span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Created</span>
+          <span class="text-slate-100"><%= @ticket.created_at.strftime("%b %d, %Y") %></span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Updated</span>
+          <span class="text-slate-100"><%= @ticket.updated_at.strftime("%b %d, %Y") %></span>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Task status</p>
+        <% task_running = @task_running.nil? ? @ticket.task_runs.where(finished_at: nil).exists? : @task_running %>
+        <% last_run = defined?(@last_task_run) ? @last_task_run : @ticket.task_runs.order(created_at: :desc).first %>
+        <div class="mt-2 space-y-2 text-xs text-slate-300">
+          <div class="flex items-center justify-between">
+            <span>Current</span>
+            <span class="text-slate-100"><%= task_running ? "Running" : "Idle" %></span>
+          </div>
+          <% if last_run %>
+            <div class="flex items-center justify-between">
+              <span>Last run</span>
+              <span class="text-slate-100"><%= last_run.result %></span>
+            </div>
+            <p class="text-[11px] text-slate-500">
+              <%= last_run.display_task_label %>
+              <% if last_run.finished_at %>
+                • <%= last_run.finished_at.strftime("%b %d, %Y %H:%M") %>
+              <% else %>
+                • In progress
+              <% end %>
+            </p>
+          <% else %>
+            <p class="text-[11px] text-slate-500">No task runs yet.</p>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="mt-3">
+        <p class="text-xs text-slate-500">Tags</p>
+        <% if @ticket.tags.any? %>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <% @ticket.tags.each do |tag| %>
+              <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300"><%= tag.name %></span>
+            <% end %>
+          </div>
+        <% else %>
+          <p class="mt-2 text-xs text-slate-500">No tags assigned.</p>
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>

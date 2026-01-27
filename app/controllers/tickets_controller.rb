@@ -3,9 +3,9 @@ class TicketsController < ApplicationController
   before_action :set_ticket, only: [ :show, :edit, :update, :move ]
 
   def show
-    @status_entry = @ticket.ticket_status_entries.order(:sequence).last
-    @task_runs = @ticket.task_runs.order(created_at: :desc)
-    @task_running = @ticket.task_runs.where(finished_at: nil).exists?
+    load_task_status
+    return render partial: "tickets/panel" if turbo_frame_request?
+
     @refine_task_config = TaskConfig.effective_custom_for(project: @project, name: "refine")
   end
 
@@ -33,10 +33,34 @@ class TicketsController < ApplicationController
     @ticket.assign_attributes(ticket_params)
     assign_tags
     if @ticket.save
-      redirect_to project_ticket_path(@project, @ticket)
+      if turbo_frame_request? || request.format.turbo_stream?
+        load_task_status
+        flash.now[:notice] = "Saved"
+        respond_to do |format|
+          format.turbo_stream do
+            render turbo_stream: [
+              turbo_stream.replace(view_context.dom_id(@ticket, :card), partial: "tickets/card", locals: { project: @project, ticket: @ticket }),
+              turbo_stream.replace("ticket_panel", partial: "tickets/panel")
+            ]
+          end
+          format.html { render partial: "tickets/panel" }
+        end
+      else
+        redirect_to project_ticket_path(@project, @ticket)
+      end
     else
-      load_supporting_data
-      render :edit, status: :unprocessable_entity
+      if turbo_frame_request? || request.format.turbo_stream?
+        load_task_status
+        respond_to do |format|
+          format.turbo_stream do
+            render turbo_stream: turbo_stream.replace("ticket_panel", partial: "tickets/panel"), status: :unprocessable_entity
+          end
+          format.html { render partial: "tickets/panel", status: :unprocessable_entity }
+        end
+      else
+        load_supporting_data
+        render :edit, status: :unprocessable_entity
+      end
     end
   end
 
@@ -88,8 +112,13 @@ class TicketsController < ApplicationController
     )
   end
 
+  def load_task_status
+    @task_running = @ticket.task_runs.where(finished_at: nil).exists?
+    @last_task_run = @ticket.task_runs.order(created_at: :desc).first
+  end
+
   def assign_tags
-    return unless params[:ticket]
+    return unless params[:ticket]&.key?(:tag_ids)
 
     tag_ids = Array(params[:ticket][:tag_ids]).reject(&:blank?)
     @ticket.tag_ids = tag_ids
