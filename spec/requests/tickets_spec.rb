@@ -6,17 +6,17 @@ RSpec.describe "Tickets", type: :request do
   describe "PATCH /projects/:project_id/tickets/:id/move" do
     it "updates status and positions" do
       ticket_a = project.tickets.create!(title: "A", priority: "p2", status: "backlog")
-      ticket_b = project.tickets.create!(title: "B", priority: "p2", status: "ready")
+      ticket_b = project.tickets.create!(title: "B", priority: "p2", status: "in_progress")
 
       patch move_project_ticket_path(project, ticket_a), params: {
-        status: "ready",
+        status: "in_progress",
         target_ticket_ids: [ticket_b.id.to_s, ticket_a.id.to_s],
         source_status: "backlog",
         source_ticket_ids: []
       }
 
       expect(response).to have_http_status(:ok)
-      expect(ticket_a.reload.status).to eq("ready")
+      expect(ticket_a.reload.status).to eq("in_progress")
       expect(ticket_a.position).to eq(2)
       expect(ticket_b.reload.position).to eq(1)
     end

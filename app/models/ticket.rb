@@ -1,9 +1,7 @@
 class Ticket < ApplicationRecord
   STATUSES = {
     backlog: "backlog",
-    ready: "ready",
     in_progress: "in_progress",
-    testing: "testing",
     review: "review",
     completed: "completed",
     cancelled: "cancelled"
