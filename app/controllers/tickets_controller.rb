@@ -6,6 +6,7 @@ class TicketsController < ApplicationController
     @status_entry = @ticket.ticket_status_entries.order(:sequence).last
     @task_runs = @ticket.task_runs.order(created_at: :desc)
     @task_running = @ticket.task_runs.where(finished_at: nil).exists?
+    @refine_task_config = TaskConfig.effective_custom_for(project: @project, name: "refine")
   end
 
   def new

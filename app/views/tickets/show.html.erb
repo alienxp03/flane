@@ -30,6 +30,7 @@
       <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Task Audit Trail</h2>
+          <% refine_enabled = @refine_task_config&.runnable? %>
           <% if @task_running %>
             <button disabled class="rounded-full bg-slate-700/40 px-3 py-1 text-xs font-semibold text-slate-500 cursor-not-allowed flex items-center gap-1.5">
               <svg class="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -39,7 +40,12 @@
               Task Running...
             </button>
           <% else %>
-            <%= button_to "Rerun Task", project_task_runs_path(@project, ticket_id: @ticket.id), method: :post, class: "rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30", form: { data: { controller: "task-rerun", action: "submit->task-rerun#submit" } }, data: { "task-rerun-target": "button" } %>
+            <div class="flex items-center gap-2">
+              <% if refine_enabled %>
+                <%= button_to "Refine", custom_project_task_runs_path(@project, name: "refine", ticket_id: @ticket.id), method: :post, class: "rounded-full bg-sky-500/20 px-3 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/30", form: { data: { controller: "task-rerun", action: "submit->task-rerun#submit" } }, data: { "task-rerun-target": "button" } %>
+              <% end %>
+              <%= button_to "Rerun Task", project_task_runs_path(@project, ticket_id: @ticket.id), method: :post, class: "rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30", form: { data: { controller: "task-rerun", action: "submit->task-rerun#submit" } }, data: { "task-rerun-target": "button" } %>
+            </div>
           <% end %>
         </div>
         <div class="mt-4 space-y-4">
@@ -48,7 +54,7 @@
               <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-xs text-slate-300">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span class="uppercase tracking-[0.2em] text-slate-500"><%= run.status.tr("_", " ") %></span>
+                    <span class="uppercase tracking-[0.2em] text-slate-500"><%= run.display_task_label %></span>
                     <span class="ml-2 text-slate-400">(<%= run.trigger %>)</span>
                   </div>
                   <div class="text-slate-400">

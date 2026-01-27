@@ -14,38 +14,84 @@
     <% end %>
   </div>
 
-  <div class="grid gap-4">
-    <% @statuses.each do |status| %>
-      <% config = @task_configs[status] || HookConfig.new(status: status) %>
-      <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500"><%= status.tr("_", " ") %></h2>
-          <span class="text-xs text-slate-500"><%= @project ? "Project override" : "Global default" %></span>
-        </div>
-        <%= form_with url: (@project ? upsert_project_task_configs_path(@project) : upsert_task_configs_path), method: :patch, scope: :hook_config, class: "mt-4 grid gap-4", data: { controller: "agent-model", agent_model_map_value: @agent_models_map.to_json, agent_model_flags_map_value: @agent_flags_map.to_json } do |form| %>
-          <%= hidden_field_tag :status, status %>
-          <div class="flex flex-wrap items-center gap-4">
-            <label class="flex items-center gap-2 text-sm text-slate-300">
-              <%= form.check_box :enabled, checked: config.enabled, class: "rounded border-slate-600 bg-slate-900 text-emerald-400" %>
-              Enabled
-            </label>
-            <div class="flex flex-1 flex-wrap gap-3">
-              <%= form.select :agent_provider, @agent_provider_options, { include_blank: "Select provider", selected: config.agent_provider }, class: "w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 md:w-48", data: { agent_model_target: "agent", action: "change->agent-model#refreshModels" } %>
-              <% models = @agent_models_map[config.agent_provider] || [] %>
-              <%= form.select :agent_model, models.map { |value| [value, value] }, { selected: config.agent_model }, class: "w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 md:w-48", data: { agent_model_target: "model" } %>
+  <div class="space-y-4">
+    <h2 class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Status Tasks</h2>
+    <div class="grid gap-4">
+      <% @statuses.each do |status| %>
+        <% config = @status_task_configs[status] || TaskConfig.new(kind: TaskConfig::KIND_STATUS, status: status) %>
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500"><%= status.tr("_", " ") %></h3>
+            <span class="text-xs text-slate-500"><%= @project ? "Project override" : "Global default" %></span>
+          </div>
+          <%= form_with url: (@project ? upsert_project_task_configs_path(@project) : upsert_task_configs_path), method: :patch, scope: :task_config, class: "mt-4 grid gap-4", data: { controller: "agent-model", agent_model_map_value: @agent_models_map.to_json, agent_model_flags_map_value: @agent_flags_map.to_json } do |form| %>
+            <%= form.hidden_field :kind, value: TaskConfig::KIND_STATUS %>
+            <%= form.hidden_field :status, value: status %>
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="flex items-center gap-2 text-sm text-slate-300">
+                <%= form.check_box :enabled, checked: config.enabled, class: "rounded border-slate-600 bg-slate-900 text-emerald-400" %>
+                Enabled
+              </label>
+              <div class="flex flex-1 flex-wrap gap-3">
+                <%= form.select :agent_provider, @agent_provider_options, { include_blank: "Select provider", selected: config.agent_provider }, class: "w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 md:w-48", data: { agent_model_target: "agent", action: "change->agent-model#refreshModels" } %>
+                <% models = @agent_models_map[config.agent_provider] || [] %>
+                <%= form.select :agent_model, models.map { |value| [value, value] }, { selected: config.agent_model }, class: "w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 md:w-48", data: { agent_model_target: "model" } %>
+              </div>
+              <%= form.submit "Save", class: "rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30" %>
             </div>
-            <%= form.submit "Save", class: "rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30" %>
+            <div>
+              <%= form.label :flags, "Flags", class: "text-sm text-slate-300" %>
+              <%= form.text_area :flags, value: config.flags, rows: 2, placeholder: "--flag --other=value", class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", data: { agent_model_target: "flags", action: "input->agent-model#lockFlags" } %>
+            </div>
+            <div>
+              <%= form.label :instruction, "Instruction (Markdown)", class: "text-sm text-slate-300" %>
+              <%= form.text_area :instruction, value: config.instruction, rows: 4, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="space-y-4 pt-2">
+    <h2 class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Custom Tasks</h2>
+    <div class="grid gap-4">
+      <% @custom_task_actions.each do |action| %>
+        <% config = @custom_task_configs[action[:key]] || TaskConfig.new(kind: TaskConfig::KIND_CUSTOM, name: action[:key]) %>
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500"><%= action[:label] %></h3>
+            <span class="text-xs text-slate-500"><%= @project ? "Project override" : "Global default" %></span>
           </div>
-          <div>
-            <%= form.label :flags, "Flags", class: "text-sm text-slate-300" %>
-            <%= form.text_area :flags, value: config.flags, rows: 2, placeholder: "--flag --other=value", class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", data: { agent_model_target: "flags", action: "input->agent-model#lockFlags" } %>
-          </div>
-          <div>
-            <%= form.label :instruction, "Instruction (Markdown)", class: "text-sm text-slate-300" %>
-            <%= form.text_area :instruction, value: config.instruction, rows: 4, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
-          </div>
-        <% end %>
-      </div>
-    <% end %>
+          <% if action[:description].present? %>
+            <p class="mt-2 text-xs text-slate-400"><%= action[:description] %></p>
+          <% end %>
+          <%= form_with url: (@project ? upsert_project_task_configs_path(@project) : upsert_task_configs_path), method: :patch, scope: :task_config, class: "mt-4 grid gap-4", data: { controller: "agent-model", agent_model_map_value: @agent_models_map.to_json, agent_model_flags_map_value: @agent_flags_map.to_json } do |form| %>
+            <%= form.hidden_field :kind, value: TaskConfig::KIND_CUSTOM %>
+            <%= form.hidden_field :name, value: action[:key] %>
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="flex items-center gap-2 text-sm text-slate-300">
+                <%= form.check_box :enabled, checked: config.enabled, class: "rounded border-slate-600 bg-slate-900 text-emerald-400" %>
+                Enabled
+              </label>
+              <div class="flex flex-1 flex-wrap gap-3">
+                <%= form.select :agent_provider, @agent_provider_options, { include_blank: "Select provider", selected: config.agent_provider }, class: "w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 md:w-48", data: { agent_model_target: "agent", action: "change->agent-model#refreshModels" } %>
+                <% models = @agent_models_map[config.agent_provider] || [] %>
+                <%= form.select :agent_model, models.map { |value| [value, value] }, { selected: config.agent_model }, class: "w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 md:w-48", data: { agent_model_target: "model" } %>
+              </div>
+              <%= form.submit "Save", class: "rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30" %>
+            </div>
+            <div>
+              <%= form.label :flags, "Flags", class: "text-sm text-slate-300" %>
+              <%= form.text_area :flags, value: config.flags, rows: 2, placeholder: "--flag --other=value", class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100", data: { agent_model_target: "flags", action: "input->agent-model#lockFlags" } %>
+            </div>
+            <div>
+              <%= form.label :instruction, "Instruction (Markdown)", class: "text-sm text-slate-300" %>
+              <%= form.text_area :instruction, value: config.instruction, rows: 4, class: "mt-2 w-full rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-100" %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
   </div>
 </div>
