@@ -11,14 +11,37 @@ module Tasks
       return unless runnable?(config)
       return if TaskRun.where(ticket_status_entry: @status_entry, trigger: "auto").exists?
 
-      TaskRunnerJob.perform_later(@status_entry.id, trigger: "auto")
+      TaskRunnerJob.perform_later(
+        @status_entry.id,
+        trigger: "auto",
+        task_kind: TaskConfig::KIND_STATUS,
+        task_name: @status_entry.status
+      )
     end
 
     def enqueue_manual
       config = resolved_config
       return [ false, "No task configured for this status." ] unless runnable?(config)
 
-      TaskRunnerJob.perform_later(@status_entry.id, trigger: "manual")
+      TaskRunnerJob.perform_later(
+        @status_entry.id,
+        trigger: "manual",
+        task_kind: TaskConfig::KIND_STATUS,
+        task_name: @status_entry.status
+      )
+      [ true, nil ]
+    end
+
+    def enqueue_custom(name)
+      config = resolved_custom_config(name)
+      return [ false, "No task configured for this action." ] unless runnable?(config)
+
+      TaskRunnerJob.perform_later(
+        @status_entry.id,
+        trigger: "manual",
+        task_kind: TaskConfig::KIND_CUSTOM,
+        task_name: name
+      )
       [ true, nil ]
     end
 
@@ -28,10 +51,13 @@ module Tasks
       TaskConfig.effective_for(project: @project, status: @status_entry.status)
     end
 
+    def resolved_custom_config(name)
+      TaskConfig.effective_custom_for(project: @project, name: name)
+    end
+
     def runnable?(config)
       return false if config.nil?
-      return false unless config.enabled?
-      return false if config.instruction.to_s.strip.empty?
+      return false unless config.runnable?
 
       true
     end

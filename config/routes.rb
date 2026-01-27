@@ -31,7 +31,9 @@ Rails.application.routes.draw do
     resources :task_configs, only: [ :index ] do
       patch :upsert, on: :collection
     end
-    resources :task_runs, only: [ :create ]
+    resources :task_runs, only: [ :create ] do
+      post ":name", on: :collection, action: :custom, as: :custom
+    end
   end
 
   resources :task_configs, only: [ :index ] do
