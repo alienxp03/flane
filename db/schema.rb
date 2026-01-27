@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_01_26_194600) do
+ActiveRecord::Schema[8.1].define(version: 2026_01_27_100000) do
   create_table "agent_providers", force: :cascade do |t|
     t.string "command", null: false
     t.datetime "created_at", null: false
@@ -18,42 +18,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_01_26_194600) do
     t.string "name", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_agent_providers_on_name", unique: true
-  end
-
-  create_table "hook_configs", force: :cascade do |t|
-    t.string "agent_model"
-    t.string "agent_provider"
-    t.datetime "created_at", null: false
-    t.boolean "enabled", default: false, null: false
-    t.text "flags"
-    t.text "instruction"
-    t.integer "project_id"
-    t.string "status", null: false
-    t.datetime "updated_at", null: false
-    t.index ["project_id", "status"], name: "index_hook_configs_on_project_id_and_status"
-    t.index ["project_id"], name: "index_hook_configs_on_project_id"
-  end
-
-  create_table "hook_runs", force: :cascade do |t|
-    t.string "agent_model"
-    t.string "agent_provider"
-    t.datetime "created_at", null: false
-    t.integer "duration_seconds"
-    t.text "error_message"
-    t.datetime "finished_at"
-    t.text "logs"
-    t.json "response_events", default: [], null: false
-    t.string "result", null: false
-    t.datetime "started_at", null: false
-    t.string "status", null: false
-    t.integer "ticket_id", null: false
-    t.integer "ticket_status_entry_id", null: false
-    t.string "trigger", null: false
-    t.datetime "updated_at", null: false
-    t.json "usage", default: {}, null: false
-    t.index ["ticket_id", "ticket_status_entry_id"], name: "index_hook_runs_on_ticket_id_and_ticket_status_entry_id"
-    t.index ["ticket_id"], name: "index_hook_runs_on_ticket_id"
-    t.index ["ticket_status_entry_id"], name: "index_hook_runs_on_ticket_status_entry_id"
   end
 
   create_table "projects", force: :cascade do |t|
@@ -195,6 +159,42 @@ ActiveRecord::Schema[8.1].define(version: 2026_01_26_194600) do
     t.index ["name"], name: "index_tags_on_name", unique: true
   end
 
+  create_table "task_configs", force: :cascade do |t|
+    t.string "agent_model"
+    t.string "agent_provider"
+    t.datetime "created_at", null: false
+    t.boolean "enabled", default: false, null: false
+    t.text "flags"
+    t.text "instruction"
+    t.integer "project_id"
+    t.string "status", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id", "status"], name: "index_task_configs_on_project_id_and_status"
+    t.index ["project_id"], name: "index_task_configs_on_project_id"
+  end
+
+  create_table "task_runs", force: :cascade do |t|
+    t.string "agent_model"
+    t.string "agent_provider"
+    t.datetime "created_at", null: false
+    t.integer "duration_seconds"
+    t.text "error_message"
+    t.datetime "finished_at"
+    t.text "logs"
+    t.json "response_events", default: [], null: false
+    t.string "result", null: false
+    t.datetime "started_at", null: false
+    t.string "status", null: false
+    t.integer "ticket_id", null: false
+    t.integer "ticket_status_entry_id", null: false
+    t.string "trigger", null: false
+    t.datetime "updated_at", null: false
+    t.json "usage", default: {}, null: false
+    t.index ["ticket_id", "ticket_status_entry_id"], name: "index_task_runs_on_ticket_id_and_ticket_status_entry_id"
+    t.index ["ticket_id"], name: "index_task_runs_on_ticket_id"
+    t.index ["ticket_status_entry_id"], name: "index_task_runs_on_ticket_status_entry_id"
+  end
+
   create_table "ticket_status_entries", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "entered_at", null: false
@@ -222,26 +222,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_01_26_194600) do
     t.string "agent_provider"
     t.datetime "created_at", null: false
     t.text "description"
-    t.json "hook_usage_totals", default: {}, null: false
     t.integer "position"
     t.string "priority", null: false
     t.integer "project_id", null: false
     t.string "status", null: false
+    t.json "task_usage_totals", default: {}, null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.index ["project_id", "status", "position"], name: "index_tickets_on_project_id_and_status_and_position"
     t.index ["project_id"], name: "index_tickets_on_project_id"
   end
 
-  add_foreign_key "hook_configs", "projects"
-  add_foreign_key "hook_runs", "ticket_status_entries"
-  add_foreign_key "hook_runs", "tickets"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "task_configs", "projects"
+  add_foreign_key "task_runs", "ticket_status_entries"
+  add_foreign_key "task_runs", "tickets"
   add_foreign_key "ticket_status_entries", "tickets"
   add_foreign_key "ticket_tags", "tags"
   add_foreign_key "ticket_tags", "tickets"

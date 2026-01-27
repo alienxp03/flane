@@ -9,22 +9,23 @@
 
   <div class="grid gap-4 md:grid-cols-2">
     <% @projects.each do |project| %>
-      <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
-        <div class="flex items-start justify-between">
-          <div>
-            <h2 class="text-lg font-semibold text-slate-100"><%= project.name %></h2>
-            <p class="mt-1 text-xs text-slate-500"><%= project.path %></p>
+      <%= link_to board_project_path(project), class: "group block" do %>
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 transition hover:border-emerald-400/40 hover:bg-slate-900/60">
+          <div class="flex items-start justify-between">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-100 group-hover:text-emerald-100"><%= project.name %></h2>
+              <p class="mt-1 text-xs text-slate-500"><%= project.path %></p>
+            </div>
           </div>
-          <%= link_to "Open Board", board_project_path(project), class: "text-sm text-emerald-300 hover:text-emerald-200" %>
+          <% if project.description.present? %>
+            <p class="mt-4 text-sm text-slate-300"><%= project.description %></p>
+          <% end %>
+          <div class="mt-4 flex flex-wrap gap-3 text-xs text-slate-500">
+            <span>Default agent: <%= project.default_agent_provider.presence || "Global" %></span>
+            <span>Model: <%= project.default_agent_model.presence || "Global" %></span>
+          </div>
         </div>
-        <% if project.description.present? %>
-          <p class="mt-4 text-sm text-slate-300"><%= project.description %></p>
-        <% end %>
-        <div class="mt-4 flex flex-wrap gap-3 text-xs text-slate-500">
-          <span>Default agent: <%= project.default_agent_provider.presence || "Global" %></span>
-          <span>Model: <%= project.default_agent_model.presence || "Global" %></span>
-        </div>
-      </div>
+      <% end %>
     <% end %>
 
     <% if @projects.empty? %>

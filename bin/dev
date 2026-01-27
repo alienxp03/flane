@@ -1,6 +1,9 @@
 #!/usr/bin/env sh
+set -e
 
 # Default to port 3000 if not specified
 export PORT="${PORT:-3000}"
+
+mise exec -- bin/rails db:prepare
 
 exec mise exec -- bundle exec foreman start -f Procfile.dev --env /dev/null "$@"
