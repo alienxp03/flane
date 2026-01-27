@@ -2,11 +2,8 @@ class TaskConfigsController < ApplicationController
   before_action :set_project
 
   def index
-    @statuses = Ticket::STATUSES.values
-    scoped_configs = task_configs_for_scope
-    @status_task_configs = scoped_configs.status_configs.index_by(&:status)
-    @custom_task_configs = scoped_configs.custom_configs.index_by(&:name)
-    @custom_task_actions = TaskConfig.custom_actions
+    @task_kinds = TaskConfig.kinds
+    @task_configs = TaskConfig.where(kind: @task_kinds).index_by(&:kind)
     @agent_provider_options = agent_provider_options
     @agent_models_map = AiAgent::BUILT_IN_PROVIDERS.merge(
       AgentProvider.order(:name).pluck(:name).index_with { [] }
@@ -22,11 +19,8 @@ class TaskConfigsController < ApplicationController
     if config.update(task_config_params)
       redirect_to task_configs_redirect_path
     else
-      @statuses = Ticket::STATUSES.values
-      scoped_configs = task_configs_for_scope
-      @status_task_configs = scoped_configs.status_configs.index_by(&:status)
-      @custom_task_configs = scoped_configs.custom_configs.index_by(&:name)
-      @custom_task_actions = TaskConfig.custom_actions
+      @task_kinds = TaskConfig.kinds
+      @task_configs = TaskConfig.where(kind: @task_kinds).index_by(&:kind)
       @agent_provider_options = agent_provider_options
       @agent_models_map = AiAgent::BUILT_IN_PROVIDERS.merge(
         AgentProvider.order(:name).pluck(:name).index_with { [] }
@@ -45,12 +39,6 @@ class TaskConfigsController < ApplicationController
     @project = Project.find(params[:project_id]) if params[:project_id]
   end
 
-  def task_configs_for_scope
-    return TaskConfig.global unless @project
-
-    TaskConfig.where(project_id: @project.id)
-  end
-
   def task_configs_redirect_path
     if @project
       project_task_configs_path(@project)
@@ -60,7 +48,7 @@ class TaskConfigsController < ApplicationController
   end
 
   def task_config_params
-    params.require(:task_config).permit(:enabled, :agent_provider, :agent_model, :flags, :instruction, :kind, :status, :name)
+    params.require(:task_config).permit(:enabled, :agent_provider, :agent_model, :flags, :instruction, :kind)
   end
 
   def agent_provider_options
@@ -70,14 +58,7 @@ class TaskConfigsController < ApplicationController
   end
 
   def resolve_upsert_config
-    config_params = task_config_params
-    kind = config_params[:kind].presence || TaskConfig::KIND_STATUS
-    scope = task_configs_for_scope
-
-    if kind == TaskConfig::KIND_CUSTOM
-      scope.find_or_initialize_by(kind: TaskConfig::KIND_CUSTOM, name: config_params[:name])
-    else
-      scope.find_or_initialize_by(kind: TaskConfig::KIND_STATUS, status: config_params[:status])
-    end
+    kind = task_config_params[:kind].to_s.downcase.presence || TaskConfig::KIND_PLAN
+    TaskConfig.find_or_initialize_by(kind: kind)
   end
 end

@@ -1,11 +1,11 @@
 require "rails_helper"
 
 RSpec.describe "TaskConfigs", type: :request do
-  it "upserts a global hook config" do
+  it "upserts a global task config" do
     expect {
       patch upsert_task_configs_path, params: {
-        status: "backlog",
         task_config: {
+          kind: "plan",
           enabled: true,
           instruction: "Do it",
           agent_provider: "codex",
@@ -16,7 +16,7 @@ RSpec.describe "TaskConfigs", type: :request do
 
     expect(response).to redirect_to(task_configs_path)
     config = TaskConfig.last
-    expect(config.status).to eq("backlog")
+    expect(config.kind).to eq("plan")
     expect(config.enabled).to eq(true)
   end
 end

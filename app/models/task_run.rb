@@ -1,7 +1,7 @@
 class TaskRun < ApplicationRecord
   RESULTS = %w[success failure skipped].freeze
   TRIGGERS = %w[auto manual].freeze
-  TASK_KINDS = %w[status custom].freeze
+  TASK_KINDS = TaskConfig::KINDS
 
   belongs_to :ticket
   belongs_to :ticket_status_entry
@@ -13,13 +13,7 @@ class TaskRun < ApplicationRecord
   validates :result, presence: true, inclusion: { in: RESULTS }
   validates :started_at, presence: true
 
-  def custom?
-    task_kind == "custom"
-  end
-
   def display_task_label
-    return TaskConfig.custom_action_label(task_name) if custom?
-
-    status.tr("_", " ")
+    TaskConfig.kind_label(task_kind)
   end
 end

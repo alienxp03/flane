@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_01_27_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_01_27_130000) do
   create_table "agent_providers", force: :cascade do |t|
     t.string "command", null: false
     t.datetime "created_at", null: false
@@ -166,13 +166,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_01_27_120000) do
     t.boolean "enabled", default: false, null: false
     t.text "flags"
     t.text "instruction"
-    t.string "kind", default: "status", null: false
-    t.string "name"
-    t.integer "project_id"
-    t.string "status"
+    t.string "kind", default: "plan", null: false
     t.datetime "updated_at", null: false
-    t.index ["project_id", "status"], name: "index_task_configs_on_project_id_and_status"
-    t.index ["project_id"], name: "index_task_configs_on_project_id"
+    t.index ["kind"], name: "index_task_configs_on_kind", unique: true
   end
 
   create_table "task_runs", force: :cascade do |t|
@@ -187,7 +183,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_01_27_120000) do
     t.string "result", null: false
     t.datetime "started_at", null: false
     t.string "status", null: false
-    t.string "task_kind", default: "status", null: false
+    t.string "task_kind", default: "plan", null: false
     t.string "task_name", null: false
     t.integer "ticket_id", null: false
     t.integer "ticket_status_entry_id", null: false
@@ -243,7 +239,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_01_27_120000) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
-  add_foreign_key "task_configs", "projects"
   add_foreign_key "task_runs", "ticket_status_entries"
   add_foreign_key "task_runs", "tickets"
   add_foreign_key "ticket_status_entries", "tickets"
